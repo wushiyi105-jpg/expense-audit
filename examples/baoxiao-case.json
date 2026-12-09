@@ -1,0 +1,39 @@
+{
+  "case_id": "baoxiao-synthetic-001",
+  "title": "票据审核",
+  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "facts": {
+    "synthetic": true,
+    "scenario": "合成样例：票据审核；仅用于建仓与契约测试，不代表真实业务记录",
+    "applicant": {
+      "region": "示例地区",
+      "status": "合成条件"
+    },
+    "policy_refs": [
+      {
+        "name": "合成政策",
+        "version": "2026-12-10"
+      }
+    ],
+    "petition": {
+      "matter": "合成事项",
+      "history": []
+    },
+    "invoice": {
+      "number": "SYN-INV-001",
+      "amount": 320.0,
+      "currency": "CNY"
+    },
+    "matter": "合成办理事项"
+  },
+  "sources": [
+    {
+      "name": "票据审核合成样例",
+      "version": "2026-12-10",
+      "note": "synthetic fixture"
+    }
+  ],
+  "user_preferences": [
+    "待阶段 B 由用户输入补充"
+  ]
+}
