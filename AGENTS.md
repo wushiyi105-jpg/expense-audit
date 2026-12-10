@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-39-baoxiao-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-39-expense-audit-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m baoxiao intake --input examples/baoxiao-case.json`
-- Web：`uvicorn baoxiao.iface.web:app`
+- CLI：`python -m expense_audit intake --input examples/expense-audit-case.json`
+- Web：`uvicorn expense_audit.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

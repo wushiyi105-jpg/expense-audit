@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m baoxiao intake --input examples/baoxiao-case.json --out draft.json
-uvicorn baoxiao.iface.web:app --reload
+python -m expense_audit intake --input examples/expense-audit-case.json --out draft.json
+uvicorn expense_audit.iface.web:app --reload
 ```
 
 ## Author
