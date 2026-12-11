@@ -103,13 +103,13 @@ def test_within_deadline_and_standard_pass(case) -> None:
 
 
 def test_numbers_and_money_helpers() -> None:
-    assert facts_mod.to_cents("1200.50") == 120050
+    assert facts_mod.to_cents("1200.50", "amount") == 120050
     assert facts_mod.yuan(120050) == "1200.50"
     assert facts_mod.numbers_in("金额 500.00，共 3 张") == {"500.00", "3"}
     with pytest.raises(facts_mod.CaseValidationError):
-        facts_mod.to_cents("abc")
+        facts_mod.to_cents("abc", "amount")
     with pytest.raises(facts_mod.CaseValidationError):
-        facts_mod.to_cents("0")
+        facts_mod.to_cents("0", "amount")
 
 
 def test_duplicate_numbers_detects_same_invoice(case) -> None:

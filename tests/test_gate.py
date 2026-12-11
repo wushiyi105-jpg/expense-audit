@@ -42,7 +42,7 @@ def test_g1_needs_info_count(case, facts, output) -> None:
 
 def test_g1_eligible_amount(case, facts, output) -> None:
     broken = copy.deepcopy(output)
-    broken["source_facts"]["eligible_total"] = 150000
+    broken["source_facts"]["eligible_total"] = 149900
     assert "G1-3" in _failed(case, facts, broken)
 
 

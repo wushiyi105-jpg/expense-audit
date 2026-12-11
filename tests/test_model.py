@@ -16,15 +16,15 @@ def test_payload_carries_program_verdicts(case, facts) -> None:
     assert payload["counts"]["receipt_count"] == 6
     assert payload["budget"]["short"] is True
     assert [row["receipt_id"] for row in payload["receipts"]] == [
+        "R-01",
         "R-03",
         "R-04",
         "R-05",
-        "R-01",
         "R-06",
         "R-02",
     ]
     assert all("given_verdict" in row for row in payload["receipts"])
-    assert payload["receipts"][0]["required_docs"] == ["合规发票"]
+    assert payload["receipts"][0]["required_docs"] == ["重复报销说明", "标准超限说明"]
     assert payload["limits"]["summary"] == [spec.SUMMARY_MIN, spec.SUMMARY_MAX]
     assert "output_schema" in payload
 
