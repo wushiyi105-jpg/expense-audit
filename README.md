@@ -1,60 +1,116 @@
-# 票据审核
+# 报销补件核对（expense-audit）
 
-财务报销前置审核。本仓从「政务/民生」场景的独立任务出发，不做通用聊天壳。
+把一批差旅、餐费与办公单据按公司报销制度核验成**可报金额、不可报原因与逐单补件清单**，并产出可直接转发给报销人的补件说明。
 
-## 当前阶段
+本仓是 `next40-20261210` 批次第 39 个独立项目，不做通用聊天壳。
 
-阶段 A：原创骨架已建立。运行时模型核心路径尚未实现，正式结果不得由规则假装完成。当前 CLI/Web 只提供输入校验、硬事实摘要与 `model_pending` 草稿壳，后续阶段 B 才补齐真实模型调用、确认保存和导出。
+## 阶段
+
+阶段 B：运行时模型真实参与核心任务，程序负责所有硬判定。
+
+- 程序算：逐单结论（通过 / 待补件 / 不可报销）、异常项、金额汇总、预算余额与缺口、补件截止日。
+- 模型写：每张单据的异常归因、补件说明、风险提示与总摘要，必须回显程序判定，24 项门禁逐项校验。
+- 无模型、超时、非法输出、门禁不过一律显式失败，不落库。
 
 ## 核心模型任务
 
-> 对核验异常与说明语义做归因并提出补充材料项
+> 对核验出的报销异常做归因，并写出可执行的补件说明
 
-正式产物：报销补件核对单
-
-模型负责语义判断、证据选择、归因、分办或生成内容；金额、比率、阈值、资格等硬条件由程序先算，模型不得改写。无模型、超时、非法输出或未知引用时保留输入和失败状态，不伪造成功。
-
-## 硬事实与来源
-
-发票要素/报销标准 规则校验。样例为合成数据，只用于契约测试，不代表实时数据库；正式使用须标注地区、生效日期、版本和来源。
+正式产物：报销补件核对单（Markdown 报告 + 机器可读补件包）。
 
 ## 快速开始
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-python -m expense_audit intake --input examples/expense-audit-case.json --out draft.json
-uvicorn expense_audit.iface.web:app --reload
+export EXPENSE_AUDIT_MODEL_BASE_URL=https://api.example.com/v1
+export EXPENSE_AUDIT_MODEL_API_KEY=...
+export EXPENSE_AUDIT_MODEL_NAME=...
+python -m expense_audit intake examples/expense-audit-case.json --out build/draft.json
+python -m expense_audit run examples/expense-audit-case.json
+python -m expense_audit show EXP-XXXXXXXXXXXX
 ```
 
-- CLI 独立读取 JSON 输入，写出 `model_pending` 草稿，并对缺失字段返回退出码 2。
-- Web 提供 `GET /`、`POST /intake` 与 `GET /healthz`，返回同一领域草稿结构。
-- `python -m expense_audit doctor` 检查包版本和样例可读性。
+## 硬事实口径
 
-## 输入样例
+| 判定 | 口径 | 依据 |
+| --- | --- | --- |
+| 无合规发票 | 收据或无票支出 → 不可报销，需合规发票 | E-INV-01 |
+| 抬头不符 | 发票抬头与公司名称规范化后不一致 → 待补件，需重开 | E-INV-02 |
+| 发票重复 | 同一发票号码出现两次及以上 → 两张都不可报销 | E-INV-03 |
+| 超过时限 | 费用发生日至基准日超过 90 天 → 不可报销，需逾期说明 | E-TIME-01 |
+| 超出费用标准 | 住宿 > 500 元/晚 或 餐费 > 100 元/天 → 待补件，需超标说明 | E-STD-01 |
+| 超过单张限额 | 单张发票 > 5000 元 → 待补件，需大额审批单 | E-STD-02 |
+| 明细金额不符 | 发票金额与明细合计不一致 → 待补件，需明细清单 | E-SUM-01 |
+| 预算不足 | 可报 + 待补件金额 > 预算余额 → 需预算调整审批单 | E-BUD-01 |
 
-`examples/expense-audit-case.json` 为合成契约样例，结构包含 `case_id`、`title`、`context`、`facts`、`sources`。请勿把它当作真实业务记录。
+判定优先级：有任一阻断项即「不可报销」，否则有提醒项为「待补件」，都没有为「通过」。金额一律用「分」整数计算，不使用浮点。
+
+## CLI
+
+| 命令 | 用途 |
+| --- | --- |
+| `intake` | 只做输入校验与程序核验摘要，不调模型 |
+| `run` | 调模型 + 跑 24 门禁 + 落库（可 `--out` 导出记录） |
+| `show` / `export` | 打印核对单；`--format md\|txt\|json` |
+| `revise` | 只允许改 `attributions`（按单据）与 `summary`，改后重跑门禁 |
+| `confirm` | 校验证明哈希后锁定 |
+| `history` / `doctor` | 审计轨迹；版本、库、样例、模型配置检查 |
+
+退出码：`2` 输入 / `3` 模型未配置 / `4` 超时 / `5` 输出不合规 / `6` 编辑被拒 / `7` 报告不存在 / `8` 已确认 / `9` 门禁未过 / `10` HTTP 失败。
+
+## Web
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/` | 首页：报告数、已确认数、累计门禁、最近清单 |
+| POST | `/intake` | 程序核验摘要 |
+| GET/POST | `/reports` | 最近记录 / 生成报告 |
+| GET | `/reports/{id}` | 记录 JSON（payload + 门禁） |
+| GET | `/page?report_id=` | 核对单页 |
+| GET | `/package/{id}` | 补件包纯文本 |
+| GET | `/receipts/{id}` | 逐单结论与必需材料 |
+| GET | `/gaps/{id}` | 补件清单 |
+| POST | `/edits` | 改归因或摘要 |
+| POST | `/confirm` | 确认锁定 |
+| GET | `/sample` | 样例案件 |
+| GET | `/healthz` | 健康检查 |
+
+## 配置
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `EXPENSE_AUDIT_MODEL_BASE_URL` | 是 | OpenAI 兼容基址，不含 `/chat/completions` |
+| `EXPENSE_AUDIT_MODEL_API_KEY` | 是 | 运行时密钥，禁止入库入仓 |
+| `EXPENSE_AUDIT_MODEL_NAME` | 是 | 模型名 |
+| `EXPENSE_AUDIT_MODEL_TIMEOUT` | 否 | 秒，默认 45 |
+| `EXPENSE_AUDIT_DB` | 否 | SQLite 路径，默认 `build/expense-audit.sqlite3` |
+| `EXPENSE_AUDIT_SYNTHETIC_EVIDENCE` | 否 | 设置后把报告、补件包、摘要写到该目录 |
+
+## 门禁（24 项）
+
+- G1 事实回显（5）：单据数、待补件与不可报计数、可报金额（分）、缺口数、申报总额（分）。
+- G2 结论覆盖（4）：覆盖全单据且去重、顺序与程序排序一致、取值合法、结论与程序判定一致。
+- G3 归因（4）：长度 40–140、点明全部异常标签、无承诺性用语、数字在白名单内。
+- G4 补件说明（4）：长度 20–100、含全部必需材料、含动作词、预算不足时必须提到预算调整审批单。
+- G5 摘要（3）：长度 120–400、含五项锚点、无禁用词且数字在白名单内。
+- G6 结构（2）：八节齐全有序、单据表与补件表行数匹配。
+- G7 风险（2）：2–4 条且等级合法、存在不可报单据时必须提示。
+
+## 样例实算
+
+`examples/expense-audit-case.json`：6 张单据 → 通过 1（R-02）、待补件 1（R-06）、不可报销 4（R-01/R-03/R-04/R-05）。
+
+- 申报 15420.00，可报 1500.00，待补件 6800.00，不可报 7120.00
+- 预算余额 5000.00，可报 + 待补件 8300.00 → 预算不足，需预算调整审批单
+- 补件 9 项：R-01 重复发票 + 超标说明；R-03 合规发票；R-04 逾期说明 + 正确抬头 + 明细清单；R-05 重复报销说明；R-06 大额审批单；预算 1 项
+- 补件截止 2026-12-21，24/24 门禁通过，报告约 8.0 KB，补件包约 3.5 KB
 
 ## 目录
 
-```text
-expense_audit/
-  domain/       输入校验与草稿壳
-  iface/        Typer CLI / FastAPI Web
-  templates/    Web 首页
-examples/       合成输入
-docs/           商用标准、AI 能力边界、构建状态
-tests/          契约测试
 ```
-
-## 开发边界
-
-- Python 3.10+；依赖用途与运行/开发区分见 `pyproject.toml`。
-- 不在仓库内提交真实 Key；`.env.example` 仅列变量名。
-- 阶段 B 起用合成 OpenAI 兼容 HTTP 端点跑通真实模型路径，真实模型效果另行记录。
-- 商用标准全文见 `docs/PRODUCT_STANDARD.md`，能力边界见 `docs/AI_CAPABILITIES.md`。
-
-## 作者
-
-大钊 · GitHub @wushiyi105-jpg · 17382987315
+expense_audit/domain/   spec / facts / model / gate / render / store / engine
+expense_audit/iface/    cli.py web.py
+expense_audit/templates index.html card.html
+tests/                  contract / facts / model / gate / flows + 合成模型桩
+scripts/ci_evidence.py  确定性、门禁失败、未配置三类证据
+```

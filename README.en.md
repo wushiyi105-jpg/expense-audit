@@ -1,29 +1,56 @@
-# 票据审核
+# Expense Audit (expense-audit)
 
-财务报销前置审核. This repository is an independent task tool for the "政务/民生" domain, not a generic chat wrapper.
+Pre-audit of employee reimbursement claims: turn a batch of travel, meal and office receipts into an **eligible amount, blocked reasons and a per-receipt supplement list** that finance can forward as-is.
+
+This repository is the 39th independent project of the `next40-20261210` batch, not a generic chat wrapper.
 
 ## Stage
 
-Stage A: original repository skeleton. The runtime model path is not implemented yet. The CLI and Web entry points currently validate input, summarize deterministic facts, and emit a `model_pending` draft only. Stage B will add the real model call, confirmation, persistence, and export.
+Stage B: the runtime model takes part in the core task, while all hard verdicts stay deterministic.
+
+- Program computes: per-receipt verdict (pass / needs info / blocked), findings, amount totals, remaining budget, gaps and the resubmit deadline.
+- Model writes: attribution for each finding, supplement instructions, risk notes and the overall summary. Every narrative is checked by 24 gates.
+- Missing model, timeout, invalid output or a failed gate fails loudly and never persists.
 
 ## Core model task
 
-> 对核验异常与说明语义做归因并提出补充材料项
+> Attribute detected reimbursement anomalies and write actionable supplement instructions
 
-Formal artifact: 报销补件核对单
-
-The model performs semantic judgement, evidence selection, attribution, routing, or generation. Amounts, ratios, thresholds, and eligibility are computed by code first and cannot be rewritten by the model. Missing model configuration, timeouts, invalid output, and unknown references keep an explicit failure state; they never fabricate success.
+Formal artifact: reimbursement supplement checklist (Markdown report + machine-readable package).
 
 ## Quick start
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate
 pip install -e ".[dev]"
-python -m expense_audit intake --input examples/expense-audit-case.json --out draft.json
-uvicorn expense_audit.iface.web:app --reload
+export EXPENSE_AUDIT_MODEL_BASE_URL=https://api.example.com/v1
+export EXPENSE_AUDIT_MODEL_API_KEY=...
+export EXPENSE_AUDIT_MODEL_NAME=...
+python -m expense_audit intake examples/expense-audit-case.json --out build/draft.json
+python -m expense_audit run examples/expense-audit-case.json
+python -m expense_audit show EXP-XXXXXXXXXXXX
 ```
 
-## Author
+## Deterministic rules
 
-Dazhao · GitHub @wushiyi105-jpg · 17382987315
+| Finding | Rule | Severity |
+| --- | --- | --- |
+| not_reimbursable | receipt or no invoice → blocked | block |
+| wrong_title | invoice title differs from company name → needs info | warn |
+| duplicate_invoice | same invoice number twice → both blocked | block |
+| expired | more than 90 days before the as-of date → blocked | block |
+| over_standard | hotel > 500/night or meal > 100/day → needs info | warn |
+| over_single_limit | single invoice > 5000 → needs info | warn |
+| sum_mismatch | invoice amount differs from detail sum → needs info | warn |
+| budget_exceeded | eligible + pending > remaining budget → needs info | warn |
+
+Amounts are handled as integer cents. A single blocking finding makes the receipt blocked; otherwise any warning makes it needs info; otherwise it passes.
+
+## Sample result
+
+Six receipts in `examples/expense-audit-case.json`:
+
+- claim 15420.00, eligible 1500.00, pending 6800.00, blocked 7120.00
+- budget remaining 5000.00 → budget gap requires an adjustment approval
+- 6 receipts, 1 needs info, 4 blocked, 9 supplement items, resubmit deadline 2026-12-21
+
+See `README.md` for CLI/Web tables, configuration variables and the 24 gates.

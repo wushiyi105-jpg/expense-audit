@@ -1,39 +1,105 @@
 {
-  "case_id": "expense-audit-synthetic-001",
-  "title": "票据审核",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "case_id": "EXP-AUDIT-2026-1211",
+  "title": "云岚数字科技 2026 年 11 月差旅与办公费报销审核",
+  "context": "市场部员工提交 2026 年 11 月差旅、餐饮与办公用品报销，共 6 张单据；财务需在 12 月结账前给出可报金额、待补件清单与不可报原因。",
+  "as_of": "2026-12-11",
   "facts": {
-    "synthetic": true,
-    "scenario": "合成样例：票据审核；仅用于建仓与契约测试，不代表真实业务记录",
-    "applicant": {
-      "region": "示例地区",
-      "status": "合成条件"
+    "company": {
+      "name": "云岚数字科技有限公司",
+      "tax_id": "91510100MA6C8XYZ3K"
     },
-    "policy_refs": [
+    "employee": {
+      "name": "王敏",
+      "department": "市场部"
+    },
+    "budget": {
+      "subject": "差旅费",
+      "limit": "20000.00",
+      "used": "15000.00"
+    },
+    "policy": {
+      "submit_days": 90,
+      "resubmit_days": 10,
+      "hotel_limit": "500.00",
+      "meal_limit": "100.00",
+      "single_limit": "5000.00"
+    },
+    "receipts": [
       {
-        "name": "合成政策",
-        "version": "2026-12-10"
+        "receipt_id": "R-01",
+        "type": "invoice_special",
+        "number": "FP-2026-1001",
+        "title": "云岚数字科技有限公司",
+        "date": "2026-11-20",
+        "amount": "1800.00",
+        "category": "travel",
+        "nights": 3
+      },
+      {
+        "receipt_id": "R-02",
+        "type": "invoice_normal",
+        "number": "FP-2026-1002",
+        "title": "云岚数字科技有限公司",
+        "date": "2026-11-21",
+        "amount": "1500.00",
+        "category": "travel",
+        "nights": 3
+      },
+      {
+        "receipt_id": "R-03",
+        "type": "receipt",
+        "number": "SY-01",
+        "date": "2026-11-21",
+        "amount": "320.00",
+        "category": "meal",
+        "days": 4
+      },
+      {
+        "receipt_id": "R-04",
+        "type": "invoice_normal",
+        "number": "FP-2026-1003",
+        "title": "云岚数字科技有限公司（成都）",
+        "date": "2026-09-01",
+        "amount": "4200.00",
+        "detail_sum": "4000.00",
+        "category": "office"
+      },
+      {
+        "receipt_id": "R-05",
+        "type": "invoice_normal",
+        "number": "FP-2026-1001",
+        "title": "云岚数字科技有限公司",
+        "date": "2026-11-22",
+        "amount": "800.00",
+        "category": "travel",
+        "nights": 2
+      },
+      {
+        "receipt_id": "R-06",
+        "type": "invoice_normal",
+        "number": "FP-2026-1004",
+        "title": "云岚数字科技有限公司",
+        "date": "2026-10-10",
+        "amount": "6800.00",
+        "category": "office"
       }
-    ],
-    "petition": {
-      "matter": "合成事项",
-      "history": []
-    },
-    "invoice": {
-      "number": "SYN-INV-001",
-      "amount": 320.0,
-      "currency": "CNY"
-    },
-    "matter": "合成办理事项"
+    ]
   },
   "sources": [
     {
-      "name": "票据审核合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "name": "企业差旅与费用报销管理办法",
+      "version": "2026.1"
+    },
+    {
+      "name": "增值税发票开具与抬头规范",
+      "version": "2026-06"
+    },
+    {
+      "name": "市场部 2026 年度费用预算表",
+      "version": "2026-11-30"
     }
   ],
   "user_preferences": [
-    "待阶段 B 由用户输入补充"
+    "补件说明要写清具体材料名称与补交动作，便于直接转发给报销人"
   ]
 }

@@ -10,8 +10,9 @@
 
 ## 工程入口
 
-- CLI：`python -m expense_audit intake --input examples/expense-audit-case.json`
+- CLI：`python -m expense_audit intake examples/expense-audit-case.json --out build/draft.json`
 - Web：`uvicorn expense_audit.iface.web:app`
+- 证据：`python scripts/ci_evidence.py`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

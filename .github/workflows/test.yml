@@ -14,6 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.12"]
+    env:
+      PYTHONIOENCODING: utf-8
+      EXPENSE_AUDIT_DB: build/ci.sqlite3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,8 +28,136 @@ jobs:
           pip install -e ".[dev]"
       - name: Lint
         run: ruff check .
+      - name: Compile
+        run: python -m compileall -q expense_audit tests scripts
       - name: Test
         run: pytest -q --junitxml=junit.xml
+      - name: Synthetic evidence
+        run: python scripts/ci_evidence.py
+      - name: Verify facts
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert data["counts"] == {
+              "receipt_count": 6,
+              "needs_info_count": 1,
+              "blocked_count": 4,
+              "gap_total": 9,
+          }, data["counts"]
+          assert data["totals"] == {
+              "claim": "15420.00",
+              "eligible": "1500.00",
+              "pending": "6800.00",
+              "blocked": "7120.00",
+          }, data["totals"]
+          assert data["budget"]["remaining"] == "5000.00", data["budget"]
+          assert data["budget"]["short"] is True
+          assert data["resubmit_deadline"] == "2026-12-21", data["resubmit_deadline"]
+          assert data["receipt_order"] == [
+              "R-01",
+              "R-03",
+              "R-04",
+              "R-05",
+              "R-06",
+              "R-02",
+          ], data["receipt_order"]
+          assert data["anchors"] == [
+              "单据 6 张",
+              "待补件 1 张",
+              "不可报 4 张",
+              "可报金额 1500.00",
+              "缺口 9 项",
+          ], data["anchors"]
+          print("facts ok", data["report_id"])
+          PY
+      - name: Verify determinism
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert data["deterministic"] is True
+          assert data["report_id"].startswith("EXP-")
+          print("determinism ok")
+          PY
+      - name: Verify gates
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert data["gates"] == {"passed": 24, "total": 24}, data["gates"]
+          assert data["gate_failure"] == ["G1-1", "G1-2", "G2-4"], data["gate_failure"]
+          print("gates ok")
+          PY
+      - name: Verify failure modes
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert data["missing_config"] == "ModelConfigError", data["missing_config"]
+          assert data["http_requests"] >= 2, data["http_requests"]
+          print("failure modes ok")
+          PY
+      - name: Verify report sections
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, ".")
+          from expense_audit.domain import spec
+          report = Path("build/sheet.md").read_text(encoding="utf-8")
+          positions = [report.find(section) for section in spec.REPORT_SECTIONS]
+          assert all(position >= 0 for position in positions), positions
+          assert positions == sorted(positions), positions
+          assert len(spec.REPORT_SECTIONS) == 8
+          assert len(spec.CHECK_LABELS) == 24
+          print("sections ok")
+          PY
+      - name: Verify package blocks
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          package = Path("build/package.txt").read_text(encoding="utf-8")
+          assert package.startswith("package: ")
+          expected = (
+              "counts: receipts=6 needs_info=1 blocked=4 gaps=9"
+          )
+          assert expected in package, package[-400:]
+          assert "claim=15420.00" in package, package[-400:]
+          assert "## P-01 R-01" in package and "## P-06 R-02" in package
+          print("package ok")
+          PY
+      - name: Verify evidence files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for name in ("report.md", "package.txt", "summary.json"):
+              path = Path("build/evidence") / name
+              assert path.exists(), name
+              assert path.stat().st_size > 0, name
+          assert Path("build/draft.json").exists()
+          print("evidence ok")
+          PY
+      - name: Verify CLI exit codes
+        run: |
+          set +e
+          python -m expense_audit show EXP-NOPE > /dev/null 2>&1
+          show=$?
+          python -m expense_audit confirm EXP-NOPE > /dev/null 2>&1
+          confirm=$?
+          set -e
+          test "$show" = "7" || (echo "show=$show"; exit 1)
+          test "$confirm" = "7" || (echo "confirm=$confirm"; exit 1)
+          echo "cli exit codes ok"
+      - name: Verify artifact sizes
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert data["report_bytes"] > 6000, data["report_bytes"]
+          assert data["package_bytes"] > 2000, data["package_bytes"]
+          print("sizes ok", data["report_bytes"], data["package_bytes"])
+          PY
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4
@@ -34,3 +165,24 @@ jobs:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
           if-no-files-found: warn
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: build/
+          if-no-files-found: warn
+      - name: Upload sheet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheet-${{ matrix.python-version }}
+          path: |
+            build/sheet.md
+            build/package.txt
+          if-no-files-found: warn
+      - name: Write summary
+        if: always()
+        run: |
+          echo "### expense-audit" >> "$GITHUB_STEP_SUMMARY"
+          cat build/ci-summary.json >> "$GITHUB_STEP_SUMMARY" || true

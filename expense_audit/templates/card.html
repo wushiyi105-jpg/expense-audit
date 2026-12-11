@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · 报销补件核对</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: #f5f7fb; color: #172033; }
+    main { max-width: 1060px; margin: 0 auto; padding: 40px 20px 64px; }
+    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
+            padding: 28px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); margin-bottom: 18px; }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    p { line-height: 1.75; color: #46536a; }
+    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
+    .tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 13px;
+           background: #eef4ff; color: #2456b6; margin-right: 8px; }
+    .pass { color: #1a7f4b; }
+    .warn { color: #a15c00; }
+    .fail { color: #b42318; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { border-bottom: 1px solid #e8edf5; padding: 8px 6px; text-align: left;
+             vertical-align: top; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .stat { border: 1px solid #e4eaf4; border-radius: 12px; padding: 12px; }
+    .stat b { display: block; font-size: 20px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <h1>{{ title }}</h1>
+    <p>
+      <span class="tag">{{ record.report_id }}</span>
+      <span class="tag">{{ record.status }}</span>
+      <span class="tag">门禁 {{ record.gates_passed }}/{{ record.gates_total }}</span>
+      <span class="tag">依据 {{ record.facts.rule_version }}</span>
+      <span class="tag">补件截止 {{ record.facts.resubmit_deadline }}</span>
+    </p>
+    <p>{{ summary }}</p>
+    <p>锚点：{% for anchor in anchors %}<code>{{ anchor }}</code> {% endfor %}</p>
+    <div class="stats">
+      <div class="stat">申报总额<b>{{ totals.claim }}</b></div>
+      <div class="stat">可报金额<b class="pass">{{ totals.eligible }}</b></div>
+      <div class="stat">待补件金额<b class="warn">{{ totals.pending }}</b></div>
+      <div class="stat">不可报金额<b class="fail">{{ totals.blocked }}</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>逐单核验</h2>
+    <table>
+      <thead><tr><th>序号</th><th>单号</th><th>日期</th><th>类别</th><th>金额</th>
+        <th>结论</th><th>异常</th><th>需补材料</th></tr></thead>
+      <tbody>
+      {% for item in receipts %}
+      <tr>
+        <td>P-{{ '%02d' % item.seq }}</td>
+        <td>{{ item.receipt_id }}</td>
+        <td>{{ item.date }}</td>
+        <td>{{ item.category_label }}</td>
+        <td>{{ item.amount_text }}</td>
+        <td>{{ item.verdict_label }}</td>
+        <td>{{ item.labels | join('、') or '无' }}</td>
+        <td>{{ item.required_docs | join('、') or '无' }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>逐单归因与补件说明</h2>
+    <table>
+      <thead><tr><th>单据</th><th>归因</th><th>补件说明</th></tr></thead>
+      <tbody>
+      {% for finding in findings %}
+      <tr>
+        <td>{{ finding.receipt_id }}</td>
+        <td>{{ finding.attribution }}</td>
+        <td>{{ finding.supplement_note }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>补充材料清单</h2>
+    <table>
+      <thead><tr><th>序号</th><th>单据</th><th>材料</th></tr></thead>
+      <tbody>
+      {% for gap in gaps %}
+      <tr><td>{{ gap.gap_id }}</td><td>{{ gap.receipt_id }}</td><td>{{ gap.doc }}</td></tr>
+      {% else %}
+      <tr><td colspan="3">无需补件</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>风险提示</h2>
+    <table>
+      <thead><tr><th>等级</th><th>说明</th></tr></thead>
+      <tbody>
+      {% for risk in risks %}
+      <tr><td>{{ risk.level }}</td><td>{{ risk.text }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>门禁明细</h2>
+    <table>
+      <thead><tr><th>编号</th><th>校验项</th><th>结果</th></tr></thead>
+      <tbody>
+      {% for gate in gates %}
+      <tr>
+        <td>{{ gate.check_id }}</td>
+        <td>{{ gate.label }}</td>
+        <td class="{{ 'pass' if gate.passed else 'fail' }}">{{ '通过' if gate.passed else '未通过' }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>
