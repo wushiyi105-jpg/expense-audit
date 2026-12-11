@@ -14,6 +14,7 @@ from . import model as model_mod
 from . import render, spec, store
 
 CaseValidationError = facts_mod.CaseValidationError
+canonical_digest = facts_mod.canonical_digest
 load_case = facts_mod.load_case
 
 ARTIFACT_KIND = "报销补件核对单"
