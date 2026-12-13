@@ -9,7 +9,7 @@ description = "报销补件核对：程序核验金额与合规，模型写归�
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Dazhao" }]
+authors = [{ name = "Caspian Rhodes", email = "BurkhardKellie@outlook.com" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

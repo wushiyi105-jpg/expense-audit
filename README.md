@@ -114,3 +114,5 @@ expense_audit/templates index.html card.html
 tests/                  contract / facts / model / gate / flows + 合成模型桩
 scripts/ci_evidence.py  确定性、门禁失败、未配置三类证据
 ```
+
+Caspian Rhodes · GitHub @wushiyi105-jpg · BurkhardKellie@outlook.com

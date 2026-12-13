@@ -54,3 +54,5 @@ Six receipts in `examples/expense-audit-case.json`:
 - 6 receipts, 1 needs info, 4 blocked, 9 supplement items, resubmit deadline 2026-12-21
 
 See `README.md` for CLI/Web tables, configuration variables and the 24 gates.
+
+Caspian Rhodes · GitHub @wushiyi105-jpg · BurkhardKellie@outlook.com
