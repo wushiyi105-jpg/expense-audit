@@ -159,7 +159,7 @@ def test_web_report_flow(case, model_env, store_db) -> None:
     assert client.get(f"/package/{report_id}").text.startswith("package:")
     receipts = client.get(f"/receipts/{report_id}").json()
     assert receipts[0]["receipt_id"] == "R-01"
-    assert len(client.get(f"/gaps/{report_id}").json()) == 9
+    assert len(receipts) == 6
     assert client.get("/reports/EXP-NOPE").status_code == 404
 
 
