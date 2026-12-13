@@ -1,132 +1,108 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }} · 报销补件核对</title>
-  <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f5f7fb; color: #172033; }
-    main { max-width: 1060px; margin: 0 auto; padding: 40px 20px 64px; }
-    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); margin-bottom: 18px; }
-    h1 { margin: 0 0 8px; font-size: 26px; }
-    h2 { margin: 0 0 12px; font-size: 18px; }
-    p { line-height: 1.75; color: #46536a; }
-    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
-    .tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 13px;
-           background: #eef4ff; color: #2456b6; margin-right: 8px; }
-    .pass { color: #1a7f4b; }
-    .warn { color: #a15c00; }
-    .fail { color: #b42318; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { border-bottom: 1px solid #e8edf5; padding: 8px 6px; text-align: left;
-             vertical-align: top; }
-    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-    .stat { border: 1px solid #e4eaf4; border-radius: 12px; padding: 12px; }
-    .stat b { display: block; font-size: 20px; margin-top: 4px; }
-  </style>
-</head>
-<body>
-<main>
-  <section class="card">
-    <h1>{{ title }}</h1>
-    <p>
-      <span class="tag">{{ record.report_id }}</span>
-      <span class="tag">{{ record.status }}</span>
-      <span class="tag">门禁 {{ record.gates_passed }}/{{ record.gates_total }}</span>
-      <span class="tag">依据 {{ record.facts.rule_version }}</span>
-      <span class="tag">补件截止 {{ record.facts.resubmit_deadline }}</span>
-    </p>
-    <p>{{ summary }}</p>
-    <p>锚点：{% for anchor in anchors %}<code>{{ anchor }}</code> {% endfor %}</p>
-    <div class="stats">
-      <div class="stat">申报总额<b>{{ totals.claim }}</b></div>
-      <div class="stat">可报金额<b class="pass">{{ totals.eligible }}</b></div>
-      <div class="stat">待补件金额<b class="warn">{{ totals.pending }}</b></div>
-      <div class="stat">不可报金额<b class="fail">{{ totals.blocked }}</b></div>
-    </div>
-  </section>
+{% extends "base.html" %}
+{% block title %}{{ record.report_id }}{% endblock %}
+{% block content %}
+<section class="section" style="margin-top:22px">
+  <div>
+    <div class="eyebrow">审核单 · {{ record.status }}</div>
+    <h3 style="font-size:26px;margin:6px 0 4px">{{ record.title }}</h3>
+    <p class="mono">{{ record.report_id }} · 版本 {{ record.version }} · 更新 {{ record.updated_at }}</p>
+  </div>
+  <div class="kpi">
+    <span>门禁 {{ record.gates_passed }}/{{ record.gates_total }}</span>
+    <span>计划 {{ record.agent_plan|length }} 步</span>
+    <span>补件 {{ facts.counts.gap_total }}</span>
+    <span>规则 {{ facts.rule_version }}</span>
+  </div>
+</section>
 
-  <section class="card">
-    <h2>逐单核验</h2>
-    <table>
-      <thead><tr><th>序号</th><th>单号</th><th>日期</th><th>类别</th><th>金额</th>
-        <th>结论</th><th>异常</th><th>需补材料</th></tr></thead>
-      <tbody>
-      {% for item in receipts %}
-      <tr>
-        <td>P-{{ '%02d' % item.seq }}</td>
-        <td>{{ item.receipt_id }}</td>
-        <td>{{ item.date }}</td>
-        <td>{{ item.category_label }}</td>
-        <td>{{ item.amount_text }}</td>
-        <td>{{ item.verdict_label }}</td>
-        <td>{{ item.labels | join('、') or '无' }}</td>
-        <td>{{ item.required_docs | join('、') or '无' }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
+<section class="grid3">
+  <div class="panel"><div class="eyebrow">申报</div><div class="big">{{ facts.totals.claim }}</div><p>{{ facts.counts.receipt_count }} 张单据</p></div>
+  <div class="panel"><div class="eyebrow">可报</div><div class="big ok">{{ facts.totals.eligible }}</div><p>程序判定可直接报</p></div>
+  <div class="panel"><div class="eyebrow">待补 / 不可报</div><div class="big" style="color:#8a5b18">{{ facts.totals.pending }}</div><p>不可报 {{ facts.totals.blocked }}</p></div>
+</section>
 
-  <section class="card">
-    <h2>逐单归因与补件说明</h2>
-    <table>
-      <thead><tr><th>单据</th><th>归因</th><th>补件说明</th></tr></thead>
-      <tbody>
+<section class="panel" style="margin-top:18px">
+  <div class="section" style="margin-top:0"><h3>摘要</h3><span class="tag">模型输出 · 程序门禁</span></div>
+  <p>{{ summary }}</p>
+  <div class="note">{{ anchors|join(' · ') }}</div>
+</section>
+
+<section class="section"><h3>逐单结论</h3><p>每张单据的金额、异常与需补材料</p></section>
+<section class="panel soft">
+  <table>
+    <thead><tr><th>#</th><th>单据</th><th>日期</th><th>金额</th><th>结论</th><th>异常</th><th>需补</th></tr></thead>
+    <tbody>
+    {% for item in receipts %}
+    <tr>
+      <td>{{ item.seq }}</td><td class="mono">{{ item.receipt_id }}</td><td class="mono">{{ item.date }}</td>
+      <td class="mono">{{ item.amount_text }}</td>
+      <td><span class="tag {{ 'ok' if item.verdict == 'pass' else ('danger' if item.verdict == 'blocked' else 'wait') }}">{{ item.verdict_label }}</span></td>
+      <td>{{ item.labels|join('、') if item.labels else '—' }}</td>
+      <td>{% if item.required_docs %}{{ item.required_docs|join('；') }}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="grid2" style="margin-top:18px">
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>归因与补件说明</h3><span class="tag">findings</span></div>
+    <div class="list">
       {% for finding in findings %}
-      <tr>
-        <td>{{ finding.receipt_id }}</td>
-        <td>{{ finding.attribution }}</td>
-        <td>{{ finding.supplement_note }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
+      <div class="row"><div class="main"><b>{{ finding.receipt_id }} · {{ finding.verdict }}</b><small>{{ finding.attribution }}</small><small>补件：{{ finding.supplement_note }}</small></div></div>
+      {% else %}<div class="empty">无逐单归因。</div>{% endfor %}
+    </div>
+  </div>
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>风险提示</h3><span class="tag">risks</span></div>
+    <div class="list">
+      {% for risk in risks %}<div class="row"><div class="main"><b>{{ risk.level }}</b><small>{{ risk.text }}</small></div></div>{% endfor %}
+      {% if not risks %}<div class="empty">无风险提示。</div>{% endif %}
+    </div>
+    <div class="section"><h3 style="font-size:14px">补件清单 {{ gaps|length }} 项</h3></div>
+    <table><thead><tr><th>缺口</th><th>单据</th><th>材料</th></tr></thead><tbody>
+    {% for gap in gaps %}<tr><td class="mono">{{ gap.gap_id }}</td><td class="mono">{{ gap.receipt_id }}</td><td>{{ gap.doc }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</section>
 
-  <section class="card">
-    <h2>补充材料清单</h2>
-    <table>
-      <thead><tr><th>序号</th><th>单据</th><th>材料</th></tr></thead>
-      <tbody>
-      {% for gap in gaps %}
-      <tr><td>{{ gap.gap_id }}</td><td>{{ gap.receipt_id }}</td><td>{{ gap.doc }}</td></tr>
-      {% else %}
-      <tr><td colspan="3">无需补件</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
+<section class="panel" style="margin-top:18px">
+  <div class="section" style="margin-top:0"><h3>二十四项门禁</h3><span class="mono">{{ record.gates_passed }}/{{ record.gates_total }}</span></div>
+  <table>
+    <thead><tr><th>编号</th><th>门禁</th><th>结果</th><th>说明</th></tr></thead>
+    <tbody>
+    {% for gate in gates %}
+    <tr><td class="mono">{{ gate.check_id }}</td><td>{{ gate.label }}</td><td><span class="tag {{ 'ok' if gate.passed else 'danger' }}">{{ '通过' if gate.passed else '失败' }}</span></td><td>{{ gate.detail }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
 
-  <section class="card">
-    <h2>风险提示</h2>
-    <table>
-      <thead><tr><th>等级</th><th>说明</th></tr></thead>
-      <tbody>
-      {% for risk in risks %}
-      <tr><td>{{ risk.level }}</td><td>{{ risk.text }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-
-  <section class="card">
-    <h2>门禁明细</h2>
-    <table>
-      <thead><tr><th>编号</th><th>校验项</th><th>结果</th></tr></thead>
-      <tbody>
-      {% for gate in gates %}
-      <tr>
-        <td>{{ gate.check_id }}</td>
-        <td>{{ gate.label }}</td>
-        <td class="{{ 'pass' if gate.passed else 'fail' }}">{{ '通过' if gate.passed else '未通过' }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-</main>
-</body>
-</html>
+<section class="grid2" style="margin-top:18px">
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>Agent 计划</h3><span class="mono">plan {{ record.plan_sha256[:20] }}…</span></div>
+    {% for step in agent_plan %}
+    <div class="row" style="margin-bottom:8px"><div class="main"><b>{{ step.step }} · {{ step.action }}{% if step.tool %} · {{ step.tool }}{% endif %}</b><small>{{ step.reason }}</small></div></div>
+    {% else %}<div class="empty">非 Agent 运行记录。</div>{% endfor %}
+  </div>
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>确认</h3><span class="mono">POST /confirm</span></div>
+    <p>确认后版本加一，报告与补件包重新渲染并锁定。当前 proof：</p>
+    <div class="mono" style="word-break:break-all">{{ record.proof }}</div>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn primary" type="button" onclick="confirmReport()">确认报告</button>
+      <a class="btn ghost" href="/package/{{ record.report_id }}">下载补件包</a>
+    </div>
+    <div id="confirm-result" class="note" style="display:none;margin-top:12px"></div>
+  </div>
+</section>
+<script>
+async function confirmReport() {
+  const r = await fetch('/confirm', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({report_id: '{{ record.report_id }}'})});
+  const box = document.getElementById('confirm-result');
+  box.style.display = 'block';
+  box.textContent = (r.ok ? 'OK · ' : 'FAIL · ') + JSON.stringify(await r.json());
+}
+</script>
+{% endblock %}

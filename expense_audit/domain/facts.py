@@ -331,6 +331,30 @@ def compute_facts(case: dict, items: list[dict] | None = None) -> dict:
     }
 
 
+def full_facts(case: dict[str, Any]) -> dict[str, Any]:
+    """Program facts plus the case context needed by the seven read-only tools."""
+    items = _evaluate_all(case)
+    facts = compute_facts(case, items)
+    return {
+        **facts,
+        "case": case,
+        "case_id": case["case_id"].strip(),
+        "title": case["title"].strip(),
+        "as_of": case["as_of"],
+        "employee": case["facts"]["employee"],
+        "company": case["facts"]["company"],
+        "policy": case["facts"].get("policy", {}),
+    }
+
+
+def _evaluate_all(case: dict[str, Any]) -> list[dict[str, Any]]:
+    duplicated = _duplicate_numbers(case["facts"]["receipts"])
+    return [
+        evaluate_receipt(case, receipt, duplicated)
+        for receipt in case["facts"]["receipts"]
+    ]
+
+
 def draft_text(case: dict, facts: dict) -> str:
     payload = {
         "case_id": case["case_id"],

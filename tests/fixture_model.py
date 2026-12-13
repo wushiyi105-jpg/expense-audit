@@ -81,6 +81,46 @@ def build_output(payload: dict) -> dict:
     }
 
 
+def _agent_decision(messages: list[dict]) -> str:
+    """Answer a tool-or-final instruction using the original payload in messages."""
+    instruction = messages[-1]["content"]
+    context = json.loads(instruction.split("当前进度：", 1)[1].strip())
+    base = next(
+        json.loads(message["content"])
+        for message in messages
+        if message.get("content", "").startswith("{") and '"receipts"' in message["content"]
+    )
+    tool_calls = [item for item in context.get("trace", []) if item.get("action") == "tool"]
+    if not tool_calls:
+        action = {
+            "action": "tool",
+            "tool": "audit_overview",
+            "args": {},
+            "reason": "先看批次、计数、金额锚点与预算。",
+        }
+    elif len(tool_calls) < 2:
+        action = {
+            "action": "tool",
+            "tool": "receipt_detail",
+            "args": {"receipt_id": "R-04"},
+            "reason": "核对 R-04 的抬头、明细与异常标签。",
+        }
+    elif len(tool_calls) < 3:
+        action = {
+            "action": "tool",
+            "tool": "time_detail",
+            "args": {"receipt_id": "R-04"},
+            "reason": "核对 R-04 的发生日、90 日时限与补件截止。",
+        }
+    else:
+        action = {
+            "action": "final",
+            "output": build_output(base),
+            "reason": "三次取证完成，交六字段终稿。",
+        }
+    return json.dumps(action, ensure_ascii=False)
+
+
 class StubModel:
     """Threaded OpenAI-compatible stub with failure injection."""
 
@@ -88,6 +128,7 @@ class StubModel:
         self.requests: list[dict] = []
         self.fail_status: int | None = None
         self.raw_content: str | None = None
+        self.contents: list[str] | None = None
         self.delay: float = 0.0
         model = self
 
@@ -104,8 +145,20 @@ class StubModel:
                     self.wfile.write(b"upstream error")
                     return
                 messages = body.get("messages", [])
-                payload = json.loads(messages[-1]["content"])
-                content = model.raw_content or json.dumps(build_output(payload), ensure_ascii=False)
+                last = messages[-1]["content"] if messages else "{}"
+                if "当前进度：" in last:
+                    content = _agent_decision(messages)
+                else:
+                    try:
+                        payload = json.loads(last)
+                    except json.JSONDecodeError:
+                        content = "OK"
+                    else:
+                        content = json.dumps(build_output(payload), ensure_ascii=False)
+                if model.raw_content:
+                    content = model.raw_content
+                elif model.contents:
+                    content = model.contents.pop(0)
                 envelope = {"choices": [{"message": {"content": content}}]}
                 data = json.dumps(envelope, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
@@ -129,6 +182,13 @@ class StubModel:
         self.thread.start()
         return self
 
-    def __exit__(self, *exc) -> None:
+    def start(self) -> StubModel:
+        self.thread.start()
+        return self
+
+    def close(self) -> None:
         self.server.shutdown()
         self.server.server_close()
+
+    def __exit__(self, *exc) -> None:
+        self.close()

@@ -1,67 +1,68 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>报销补件核对</title>
-  <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f5f7fb; color: #172033; }
-    main { max-width: 980px; margin: 0 auto; padding: 48px 20px 64px; }
-    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); }
-    .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
-           padding: 6px 12px; font-size: 13px; }
-    h1 { margin: 16px 0 8px; font-size: 32px; }
-    h2 { margin: 28px 0 10px; font-size: 18px; }
-    p { line-height: 1.75; color: #46536a; }
-    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 24px; }
-    .stat { border: 1px solid #e4eaf4; border-radius: 14px; padding: 16px; }
-    .stat b { display: block; font-size: 26px; margin-top: 6px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
-    th, td { border-bottom: 1px solid #e8edf5; padding: 8px 6px; text-align: left; }
-  </style>
-</head>
-<body>
-<main>
-  <section class="card">
-    <span class="tag">B · 程序定金额与合规，模型写归因</span>
-    <h1>报销补件核对</h1>
-    <p>{{ difference }}。规则版本 <code>{{ rule_version }}</code>，门禁 {{ gates_total }} 项，
-      产物：{{ artifact }}。</p>
-    <div class="stats">
-      <div class="stat">报告数<b>{{ counts.reports }}</b></div>
-      <div class="stat">已确认<b>{{ counts.confirmed }}</b></div>
-      <div class="stat">累计通过门禁<b>{{ counts.gates_passed }}</b></div>
+{% extends "base.html" %}
+{% block title %}首页{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <span class="pill">阶段 C · Agent 工具链</span>
+    <h2>先把金额算清，<br>再写<em>有依据的补件</em>。</h2>
+    <p>把六张单据、部门预算与政策口径放进同一张表：程序核发票抬头、金额、90 日时限与预算余额，模型只写逐单归因和补件说明；Agent 先查只读工具，再交终稿，确认时逐条重放。</p>
+    <div class="actions">
+      <a class="btn primary" href="/agent/page">运行 Agent 工作台</a>
+      <a class="btn ghost" href="/reports/page">查看审核台账</a>
     </div>
-    <h2>最近审核</h2>
-    <table>
-      <thead>
-      <tr><th>报告</th><th>单据</th><th>待补件</th><th>不可报</th><th>缺口</th><th>门禁</th><th>状态</th></tr>
-      </thead>
-      <tbody>
-      {% for item in recent %}
+  </div>
+  <div class="panel">
+    <div class="eyebrow">本次样例 · {{ rule_version }}</div>
+    <div class="big">6 单据 · 1 待补件</div>
+    <p style="margin:4px 0 14px">申报 15,420.00，可报 1,500.00；4 张不可报、1 张待补件；预算余额 5,000.00，已不足。</p>
+    <div class="stats" style="grid-template-columns:1fr 1fr">
+      <div class="stat"><span>审核报告</span><b>{{ counts['reports'] }}</b></div>
+      <div class="stat"><span>已确认</span><b>{{ counts['confirmed'] }}</b></div>
+      <div class="stat"><span>累计门禁项</span><b>{{ counts['gates_passed'] }}</b></div>
+      <div class="stat"><span>Agent 运行</span><b>{{ agent_stats['agent_runs'] if agent_stats else 0 }}</b></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="section" style="margin-top:0">
+    <h3>今天的工作流</h3>
+    <p>五步走完，不跳过取证</p>
+  </div>
+  <div class="flow" style="margin-bottom:16px">
+    <b>01 录单据与预算</b><span>→</span><b>02 程序核金额/时限/抬头</b><span>→</span><b>03 模型写归因</b><span>→</span><b>04 {{ gates_total }} 项门禁</b><span>→</span><b>05 确认锁定</b>
+  </div>
+  <div class="grid3">
+    <div class="platform"><span class="dot"></span><div><b>程序核金额</b><br><small>发票抬头 / 明细 / 可报上限</small></div></div>
+    <div class="platform"><span class="dot" style="background:#b56a2d"></span><div><b>时限台账</b><br><small>发生日 → 90 日 → 补件截止</small></div></div>
+    <div class="platform"><span class="dot" style="background:#4a6fb4"></span><div><b>补件与预算</b><br><small>9 项缺口 · 余额 5,000.00</small></div></div>
+  </div>
+</section>
+
+<section class="section">
+  <h3>最近审核报告</h3>
+  <p>全部由运行时模型生成并可回放取证</p>
+</section>
+<section class="panel soft">
+  {% if recent %}
+  <table>
+    <thead><tr><th>编号</th><th>标题</th><th>单据数</th><th>待补件</th><th>缺口</th><th>门禁</th><th>状态</th></tr></thead>
+    <tbody>
+      {% for row in recent %}
       <tr>
-        <td><a href="/page?report_id={{ item.report_id }}">{{ item.report_id }}</a></td>
-        <td>{{ item.receipt_count }}</td>
-        <td>{{ item.needs_info_count }}</td>
-        <td>{{ item.blocked_count }}</td>
-        <td>{{ item.gap_total }}</td>
-        <td>{{ item.gates_passed }}/{{ item.gates_total }}</td>
-        <td>{{ item.status }}</td>
+        <td class="mono">{{ row['report_id'] }}</td>
+        <td>{{ row['title'] }}</td>
+        <td>{{ row['receipt_count'] }}</td>
+        <td>{{ row['needs_info_count'] }}</td>
+        <td>{{ row['gap_total'] }} 项</td>
+        <td>{{ row['gates_passed'] }}/{{ row['gates_total'] }}</td>
+        <td><span class="tag {{ 'ok' if row['status'] == 'confirmed' else 'wait' }}">{{ row['status'] }}</span></td>
       </tr>
-      {% else %}
-      <tr><td colspan="7">暂无记录，先 <code>POST /reports</code> 或 CLI <code>run</code>。</td></tr>
       {% endfor %}
-      </tbody>
-    </table>
-    <h2>接口</h2>
-    <p><code>POST /intake</code> 程序核验摘要；<code>POST /reports</code> 调模型并跑门禁；
-      <code>GET /page?report_id=</code> 核对单页；<code>GET /receipts/{id}</code> 逐单结论；
-      <code>GET /gaps/{id}</code> 补件清单；<code>GET /package/{id}</code> 机器包；
-      <code>POST /edits</code> 改归因；<code>POST /confirm</code> 确认。</p>
-  </section>
-</main>
-</body>
-</html>
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">还没有审核报告。到 Agent 工作台运行一次，或 POST /agent/run 生成第一份。</div>
+  {% endif %}
+</section>
+{% endblock %}

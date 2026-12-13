@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}报销录入{% endblock %}
+{% block content %}
+<section class="section" style="margin-top:22px">
+  <div><div class="eyebrow">Intake</div><h3 style="font-size:26px;margin:6px 0 4px">报销录入</h3><p>样例编号 <span class="mono">{{ sample_id }}</span>。POST /intake 返回程序核验摘要，不调用模型。</p></div>
+</section>
+<section class="grid2">
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>样例 JSON</h3><span class="tag">只读</span></div>
+    <textarea spellcheck="false" style="min-height:430px" readonly>{{ sample }}</textarea>
+  </div>
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>接口顺序</h3><span class="tag">4 步</span></div>
+    <div class="list">
+      <div class="row"><div class="main"><b>1. POST /intake</b><small>校验六张单据并返回金额、结论与缺口。</small></div></div>
+      <div class="row"><div class="main"><b>2. POST /reports</b><small>调模型写归因，跑 24 项门禁后落库。</small></div></div>
+      <div class="row"><div class="main"><b>3. GET /page?report_id=</b><small>打开核对单页，查看逐单与补件。</small></div></div>
+      <div class="row"><div class="main"><b>4. POST /confirm</b><small>人工确认，版本加一并锁定报告。</small></div></div>
+    </div>
+    <div class="note" style="margin-top:14px">真实模型需要先在设置页保存 base_url、model 与 API Key；样例值 <span class="mono">{{ sample_id }}</span> 不包含真实发票号。</div>
+  </div>
+</section>
+{% endblock %}

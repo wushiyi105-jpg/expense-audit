@@ -132,8 +132,21 @@ def _record_from(
         "package": package,
         "proof": _proof(digest, report, package),
         "edits": edits or {},
-        "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "updated_at": now_iso(),
     }
+
+
+def _render(facts: dict[str, Any], output: dict[str, Any]) -> tuple[str, str, list[dict]]:
+    """Render and gate an output against facts that already carry the case."""
+    case = facts["case"]
+    probe = _record_from(case, facts, output, "EXP-PROBE", [])
+    gates = gate_mod.run_gates(case, facts, output, probe["report"])
+    rendered = _record_from(case, facts, output, "EXP-PROBE", gates)
+    return rendered["report"], rendered["package"], gates
+
+
+def now_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def run_report(case: dict, transport: Any | None = None) -> dict[str, Any]:
@@ -143,8 +156,7 @@ def run_report(case: dict, transport: Any | None = None) -> dict[str, Any]:
     output, _ = model_mod.call_model(payload, transport)
     report_id = make_report_id(case, facts_mod.draft_text(case, base))
     facts = {**base, "case": case}
-    probe = _record_from(case, base, output, report_id, [])
-    gates = gate_mod.run_gates(case, base, output, probe["report"])
+    _report, _package, gates = _render(facts, output)
     if any(not gate["passed"] for gate in gates):
         raise gate_mod.GateFailure(gates)
     record = _record_from(case, facts, output, report_id, gates)
@@ -192,6 +204,10 @@ def apply_edits(report_id: str, edits: dict) -> dict[str, Any]:
     if any(not gate["passed"] for gate in gates):
         raise gate_mod.GateFailure(gates)
     updated = _record_from(case, facts, merged, report_id, gates, edits)
+    if record.get("agent_plan"):
+        updated["agent_plan"] = record["agent_plan"]
+        updated["plan_sha256"] = record.get("plan_sha256", "")
+        updated["final_sha256"] = record.get("final_sha256", "")
     store.save(updated, "edit")
     return updated
 

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}审核台账{% endblock %}
+{% block content %}
+<section class="section" style="margin-top:22px">
+  <div><div class="eyebrow">Reports</div><h3 style="font-size:26px;margin:6px 0 4px">审核台账</h3><p>每份报告保留版本、门禁、计划摘要与确认状态。</p></div>
+  <div class="kpi"><span>报告 {{ counts.reports }}</span><span>确认 {{ counts.confirmed }}</span><span>累计门禁 {{ counts.gates_passed }}</span></div>
+</section>
+<section class="panel soft">
+  {% if recent %}
+  <table>
+    <thead><tr><th>编号</th><th>标题</th><th>单据</th><th>待补件</th><th>不可报</th><th>缺口</th><th>门禁</th><th>状态</th><th>更新时间</th></tr></thead>
+    <tbody>
+    {% for row in recent %}
+    <tr>
+      <td><a class="mono" href="/page?report_id={{ row.report_id }}">{{ row.report_id }}</a></td>
+      <td>{{ row.title }}</td><td>{{ row.receipt_count }}</td><td>{{ row.needs_info_count }}</td>
+      <td>{{ row.blocked_count }}</td><td>{{ row.gap_total }}</td>
+      <td>{{ row.gates_passed }}/{{ row.gates_total }}</td>
+      <td><span class="tag {{ 'ok' if row.status == 'confirmed' else 'wait' }}">{{ row.status }}</span></td>
+      <td class="mono">{{ row.updated_at }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<div class="empty">暂无报告。先运行 Agent，或 POST /reports。</div>{% endif %}
+</section>
+{% endblock %}

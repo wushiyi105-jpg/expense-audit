@@ -9,6 +9,11 @@ from typing import Any
 
 from . import spec
 
+ENV_BASE_URL = "EXPENSE_AUDIT_MODEL_BASE_URL"
+ENV_API_KEY = "EXPENSE_AUDIT_MODEL_API_KEY"
+ENV_MODEL = "EXPENSE_AUDIT_MODEL_NAME"
+ENV_TIMEOUT = "EXPENSE_AUDIT_MODEL_TIMEOUT"
+
 
 class ModelConfigError(RuntimeError):
     """Raised when the runtime model endpoint is not configured."""
@@ -159,10 +164,10 @@ class HttpTransport:
         name: str | None = None,
         timeout: float | None = None,
     ) -> None:
-        self.base_url = (base_url or os.environ.get("EXPENSE_AUDIT_MODEL_BASE_URL", "")).strip()
-        self.api_key = (api_key or os.environ.get("EXPENSE_AUDIT_MODEL_API_KEY", "")).strip()
-        self.name = (name or os.environ.get("EXPENSE_AUDIT_MODEL_NAME", "")).strip()
-        raw_timeout = timeout or os.environ.get("EXPENSE_AUDIT_MODEL_TIMEOUT", "").strip()
+        self.base_url = (base_url or os.environ.get(ENV_BASE_URL, "")).strip()
+        self.api_key = (api_key or os.environ.get(ENV_API_KEY, "")).strip()
+        self.name = (name or os.environ.get(ENV_MODEL, "")).strip()
+        raw_timeout = timeout or os.environ.get(ENV_TIMEOUT, "").strip()
         self.timeout = float(raw_timeout) if raw_timeout else 45.0
         if not self.base_url or not self.api_key or not self.name:
             raise ModelConfigError(
@@ -171,6 +176,7 @@ class HttpTransport:
             )
         if self.timeout <= 0:
             raise ModelConfigError("EXPENSE_AUDIT_MODEL_TIMEOUT must be positive")
+        self.requests_made = 0
         self.requests = 0
 
     def complete(self, messages: list[dict[str, str]]) -> str:
@@ -192,6 +198,7 @@ class HttpTransport:
             },
         )
         self.requests += 1
+        self.requests_made += 1
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 raw = response.read().decode("utf-8")
@@ -213,6 +220,18 @@ class HttpTransport:
         if not isinstance(content, str):
             raise ModelOutputError("message content must be a string")
         return content
+
+
+def probe_model(transport: Any | None = None) -> dict[str, Any]:
+    """One minimal request used by the BYOK connectivity check."""
+    transport = transport or HttpTransport()
+    messages = [
+        {"role": "system", "content": "只回复 OK"},
+        {"role": "user", "content": "OK"},
+    ]
+    content = transport.complete(messages)
+    requests = getattr(transport, "requests_made", getattr(transport, "requests", 1))
+    return {"status": "ok", "detail": content[:80], "requests": requests}
 
 
 def call_model(payload: dict, transport: Any | None = None) -> tuple[dict, Any]:

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}模型设置{% endblock %}
+{% block content %}
+<section class="section" style="margin-top:22px">
+  <div><div class="eyebrow">BYOK</div><h3 style="font-size:26px;margin:6px 0 4px">模型设置</h3><p>Key 只存本机 SQLite，加密后落库；页面只显示掩码，不返回明文。</p></div>
+  <div class="kpi"><span>来源 {{ settings.source }}</span><span>更新 {{ settings.updated_at or '未保存' }}</span></div>
+</section>
+<section class="grid2">
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>连接信息</h3><span class="tag">POST /settings</span></div>
+    <form method="post" action="/settings-page-submit" onsubmit="return false">
+      <div class="field"><label>Base URL</label><input name="base_url" value="{{ settings.base_url }}" placeholder="https://api.example.com/v1"></div>
+      <div class="field"><label>模型名</label><input name="model" value="{{ settings.model }}" placeholder="glm-4.6"></div>
+      <div class="field"><label>API Key</label><input name="api_key" type="password" placeholder="{{ settings.key_masked or '首次保存必填' }}"></div>
+      <button class="btn primary" type="button" onclick="saveSettings()">保存并应用</button>
+    </form>
+  </div>
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>当前状态</h3><span class="tag">{{ settings.key_masked or '未配置' }}</span></div>
+    <div class="list">
+      <div class="row"><div class="main"><b>Base URL</b><small class="mono">{{ settings.base_url or '未配置' }}</small></div></div>
+      <div class="row"><div class="main"><b>模型</b><small class="mono">{{ settings.model or '未配置' }}</small></div></div>
+      <div class="row"><div class="main"><b>Key</b><small class="mono">{{ settings.key_masked or '未配置' }}</small></div></div>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button class="btn ghost" type="button" onclick="probe()">连通性探测</button>
+      <button class="btn ghost" type="button" onclick="clearKey()">清空 Key</button>
+    </div>
+    <div id="result" class="note" style="margin-top:12px;display:none"></div>
+  </div>
+</section>
+<script>
+async function post(url, body, method) {
+  const r = await fetch(url, {method: method || 'POST', headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const data = await r.json();
+  const box = document.getElementById('result');
+  box.style.display = 'block';
+  box.textContent = r.ok ? 'OK · ' + JSON.stringify(data) : 'FAIL · ' + JSON.stringify(data);
+  if (r.ok && url !== '/settings/probe') setTimeout(() => location.reload(), 500);
+}
+function saveSettings() {
+  const form = document.querySelector('form');
+  post('/settings', {base_url: form.base_url.value, model: form.model.value, api_key: form.api_key.value});
+}
+function probe() { post('/settings/probe'); }
+function clearKey() { post('/settings', null, 'DELETE'); }
+</script>
+{% endblock %}

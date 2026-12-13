@@ -34,6 +34,35 @@ jobs:
         run: pytest -q --junitxml=junit.xml
       - name: Synthetic evidence
         run: python scripts/ci_evidence.py
+      - name: Verify schema
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          from expense_audit import __version__
+          from expense_audit.domain import spec
+          assert spec.SCHEMA_VERSION == "0.3", spec.SCHEMA_VERSION
+          assert __version__ == "0.3.0", __version__
+          print("schema ok", spec.SCHEMA_VERSION, __version__)
+          PY
+      - name: Agent evidence
+        run: python scripts/agent_evidence.py --out build/agent-evidence
+      - name: Verify agent evidence
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("build/agent-evidence/agent-summary.json", encoding="utf-8"))
+          assert data["schema"] == "0.3", data["schema"]
+          assert data["steps"] == 4, data["steps"]
+          assert data["tools"] == ["audit_overview", "receipt_detail", "time_detail"], data["tools"]
+          assert data["gates"] == {"passed": 24, "total": 24}, data["gates"]
+          assert data["confirmed_version"] == 2, data["confirmed_version"]
+          assert data["status"] == "confirmed", data["status"]
+          assert data["replay"] == "pass", data["replay"]
+          assert data["tamper"] == "AgentTamperError", data["tamper"]
+          assert data["http_requests"] == 8, data["http_requests"]
+          print("agent evidence ok", data["report_id"])
+          PY
       - name: Verify facts
         run: |
           python - <<'PY'
@@ -158,6 +187,50 @@ jobs:
           assert data["package_bytes"] > 2000, data["package_bytes"]
           print("sizes ok", data["report_bytes"], data["package_bytes"])
           PY
+      - name: Verify pages and route contract
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          from fastapi.testclient import TestClient
+          from expense_audit.iface.web import app
+          routes = [r for r in app.routes if r.path not in {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}]
+          assert len(routes) == 26, len(routes)
+          client = TestClient(app)
+          for path in ("/", "/workbench", "/reports/page", "/intake/page", "/agent/page", "/settings/page", "/about"):
+              response = client.get(path)
+              assert response.status_code == 200, (path, response.status_code)
+          print("routes ok", len(routes), "pages 7 + card")
+          PY
+      - name: Verify docs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for path in ("README.md", "README.en.md", "CHANGELOG.md", "docs/BUILD_STATUS.md", "docs/AI_CAPABILITIES.md"):
+              text = Path(path).read_text(encoding="utf-8")
+              assert "0.3.0" in text or "阶段 C" in text or "Stage C" in text, path
+          for path in ("README.md", "README.en.md"):
+              text = Path(path).read_text(encoding="utf-8")
+              assert "Caspian Rhodes" in text, path
+              assert "BurkhardKellie@outlook.com" in text, path
+          metadata = Path("pyproject.toml").read_text(encoding="utf-8")
+          assert "Caspian Rhodes" in metadata and "BurkhardKellie@outlook.com" in metadata, "pyproject.toml"
+          print("docs ok")
+          PY
+      - name: Verify screenshots
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("docs/screenshots")
+          names = [f"{i:02d}-" for i in range(1, 11)]
+          files = sorted(root.glob("*.png"))
+          assert len(files) == 10, len(files)
+          for prefix in names:
+              match = [f for f in files if f.name.startswith(prefix)]
+              assert match, prefix
+              assert match[0].stat().st_size > 20000, match[0]
+          print("screenshots ok", len(files))
+          PY
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4
@@ -171,6 +244,13 @@ jobs:
         with:
           name: synthetic-evidence-${{ matrix.python-version }}
           path: build/
+          if-no-files-found: warn
+      - name: Upload agent evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evidence-${{ matrix.python-version }}
+          path: build/agent-evidence/
           if-no-files-found: warn
       - name: Upload sheet
         if: always()

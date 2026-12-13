@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Agent 运行{% endblock %}
+{% block content %}
+<section class="section" style="margin-top:22px">
+  <div><div class="eyebrow">Agent Runtime</div><h3 style="font-size:26px;margin:6px 0 4px">先取证，再交终稿</h3><p>tool-or-final 计划最多 {{ step_limit }} 步；final 前至少两个不同工具。</p></div>
+  <div class="kpi"><span>运行 {{ stats.agent_runs }}</span><span>确认 {{ stats.agent_confirmed }}</span><span>工具调用 {{ stats.tool_calls }}</span><span>门禁 {{ gates_total }}</span></div>
+</section>
+
+<section class="panel">
+  <div class="section" style="margin-top:0"><h3>七个只读工具</h3><span class="tag">参数白名单 · 稳定摘要</span></div>
+  <div class="tools">
+    {% for tool in tools %}
+    <div class="tool"><b>{{ tool.name }}</b><p>{{ tool.description }}{% if tool.parameters %} · 参数 {{ tool.parameters|join(', ') }}{% endif %}</p></div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grid2" style="margin-top:18px">
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>运行</h3><span class="mono">POST /agent/run</span></div>
+    <p>请求体直接传样例 case，或 <span class="mono">{"case": {...}}</span>。运行会先保存 agent_run 记录，再返回报告编号与计划摘要。</p>
+    <div class="note">确认接口 <span class="mono">POST /agent/confirm</span> 会重算 plan_sha、final_sha、proof，并逐工具重放 observation；任何不一致返回 409。</div>
+  </div>
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>最近一次计划</h3>{% if latest %}<span class="mono">{{ latest.report_id }}</span>{% endif %}</div>
+    {% if latest %}
+      <div class="kpi" style="margin-bottom:10px">
+        <span>版本 {{ latest.version }}</span><span>状态 {{ latest.status }}</span>
+        <span>门禁 {{ latest.gates_passed }}/{{ latest.gates_total }}</span>
+        <span>步骤 {{ latest.agent_plan|length }}</span>
+      </div>
+      {% for step in latest.agent_plan %}
+      <div class="row" style="margin-bottom:8px">
+        <div class="main"><b>{{ step.step }} · {{ step.action }}{% if step.tool %} · {{ step.tool }}{% endif %}</b><small>{{ step.reason }}</small></div>
+        <span class="tag {{ 'ok' if step.action == 'final' else '' }}">{{ 'final' if step.action == 'final' else 'tool' }}</span>
+      </div>
+      {% endfor %}
+      <div class="mono" style="margin-top:10px;word-break:break-all">plan {{ latest.plan_sha256[:24] }}…<br>final {{ latest.final_sha256[:24] }}…</div>
+    {% else %}
+      <div class="empty">还没有 Agent 运行记录。GET /sample 取样例，POST /agent/run 生成第一份。</div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}边界{% endblock %}
+{% block content %}
+<section class="section" style="margin-top:22px">
+  <div><div class="eyebrow">Boundaries</div><h3 style="font-size:26px;margin:6px 0 4px">能做什么，不能做什么</h3><p>阶段 C 的边界写进页面，避免把程序事实当成模型判断。</p></div>
+  <div class="kpi"><span>版本 {{ version }}</span><span>规则 {{ rule_version }}</span><span>Schema {{ schema_version }}</span></div>
+</section>
+<section class="grid2">
+  <div class="panel">
+    <div class="eyebrow">可以做</div>
+    <div class="list" style="margin-top:10px">
+      <div class="row"><div class="main"><b>程序核金额</b><small>发票抬头、明细合计、重复号、酒店/餐补标准、单笔上限、90 日时限、预算余额。</small></div><span class="tag ok">事实</span></div>
+      <div class="row"><div class="main"><b>模型写归因</b><small>逐单说明为什么可报、待补件或不可报，并给出补件口径。</small></div><span class="tag wait">解释</span></div>
+      <div class="row"><div class="main"><b>Agent 取证</b><small>七只读工具、最多 5 步、final 前两个不同工具；确认时逐工具重放。</small></div><span class="tag ok">可回放</span></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="eyebrow">不可以做</div>
+    <div class="list" style="margin-top:10px">
+      <div class="row"><div class="main"><b>不替代财务审批</b><small>报告不构成报销批准，最终以财务复核为准。</small></div><span class="tag danger">边界</span></div>
+      <div class="row"><div class="main"><b>不读取真实发票</b><small>样例为合成数据，不含真实税号、发票号或个人信息。</small></div><span class="tag danger">边界</span></div>
+      <div class="row"><div class="main"><b>不保证模型事实</b><small>所有数字由程序注入；模型输出必须过 {{ gates_total }} 项门禁才落库。</small></div><span class="tag danger">边界</span></div>
+    </div>
+  </div>
+</section>
+<section class="panel" style="margin-top:18px">
+  <div class="section" style="margin-top:0"><h3>产物</h3><span class="mono">{{ artifact }}</span></div>
+  <p>报告给财务核对，补件包给员工回交；两者都带门禁表与版本号。模型任务：{{ model_task }}。</p>
+</section>
+{% endblock %}

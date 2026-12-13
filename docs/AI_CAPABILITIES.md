@@ -2,7 +2,7 @@
 
 - 批次：`next40-20261210`
 - 任务 ID：`next40-39-expense-audit-20261210`
-- 当前阶段：B（运行时模型已参与核心任务）
+- 当前阶段：C（工具取证 + Agent 计划 + 确认重放 + BYOK）
 - 核心模型任务：对核验出的报销异常做归因，并写出可执行的补件说明
 - 正式产物：报销补件核对单
 
@@ -38,7 +38,15 @@
 | 修改后门禁不过 | `EditRejectedError` / `GateFailure`，原记录保持不变 |
 | 内容与证明哈希不符 | `TamperError`，拒绝确认 |
 
+## 阶段 C 工具与计划
+
+- 七个只读工具：`audit_overview`、`receipt_detail`、`budget_detail`、`gap_detail`、`rule_detail`、`time_detail`、`audit_candidates`。
+- 计划器只接受 `tool` / `final`，最多 5 步，final 前至少两个不同工具。
+- `POST /agent/confirm` 重算 plan/final/proof，并逐工具重放 observation 与 sha256；不一致返回 409。
+- BYOK 单行表加密存储，页面只显示 `****后四位`，清空后回退环境变量。
+
 ## 当前证据
+
 
 - CI 在 Python 3.10 与 3.12 上各跑一遍完整用例，并生成 `build/ci-summary.json`。
 - 合成证据覆盖：两次运行逐字节一致、篡改计数与结论触发 G1-1/G1-2/G2-4、清空模型配置触发 `ModelConfigError`。

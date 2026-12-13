@@ -6,10 +6,12 @@ This repository is the 39th independent project of the `next40-20261210` batch, 
 
 ## Stage
 
-Stage B: the runtime model takes part in the core task, while all hard verdicts stay deterministic.
+Stage C: the runtime model takes part in the core task, while all hard verdicts stay deterministic. Agents query seven read-only tools, then submit a six-field final; version 0.3.0 (Stage B baseline 0.2.0).
 
 - Program computes: per-receipt verdict (pass / needs info / blocked), findings, amount totals, remaining budget, gaps and the resubmit deadline.
+- Agent evidence: `audit_overview`, `receipt_detail`, `budget_detail`, `gap_detail`, `rule_detail`, `time_detail`, `audit_candidates`; at most 5 steps, and at least two distinct tools before final.
 - Model writes: attribution for each finding, supplement instructions, risk notes and the overall summary. Every narrative is checked by 24 gates.
+- Confirmation replay: recompute every tool observation sha256, plan hash and final hash; any mismatch is rejected.
 - Missing model, timeout, invalid output or a failed gate fails loudly and never persists.
 
 ## Core model task

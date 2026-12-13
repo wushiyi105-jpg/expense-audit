@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}报销补件核对{% endblock %} · 报销核验台</title>
+  <style>
+    :root{
+      --ink:#1c2738;--muted:#66758a;--line:#dbe4e9;--paper:#fff;--wash:#f3f6f8;
+      --brand:#1d5f77;--brand2:#123f51;--accent:#b56a2d;--danger:#a94242;--ok:#1d7a52;
+      --shadow:0 18px 46px rgba(18,44,58,.09);--radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:
+      radial-gradient(1100px 520px at 8% -10%,#dcecf2 0,transparent 55%),
+      radial-gradient(940px 460px at 100% 0,#e7eef9 0,transparent 52%),
+      var(--wash);
+      color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+      line-height:1.55;-webkit-font-smoothing:antialiased}
+    a{color:inherit;text-decoration:none}
+    .wrap{max-width:1180px;margin:0 auto;padding:20px 28px 46px}
+    header.top{display:flex;justify-content:space-between;align-items:center;gap:18px;
+      padding:12px 0 16px;border-bottom:1px solid rgba(23,38,63,.12)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#1d5f77,#5aa3b8);
+      color:#fff;display:grid;place-items:center;font-weight:800;letter-spacing:.5px;font-size:13px}
+    .brand h1{font-size:19px;margin:0;letter-spacing:.02em}
+    .brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+    nav{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+    nav a{padding:7px 9px;border-radius:9px;color:var(--muted);font-size:13px}
+    nav a:hover,nav a.active{background:#dfeef3;color:var(--brand2)}
+    .hero{display:grid;grid-template-columns:1.4fr .85fr;gap:26px;margin:32px 0 24px;align-items:stretch}
+    .hero h2{font-size:38px;line-height:1.18;margin:12px 0 14px;letter-spacing:-.02em}
+    .hero h2 em{font-style:normal;color:var(--brand)}
+    .hero p{color:var(--muted);max-width:650px;margin:0 0 18px;font-size:15px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      padding:11px 16px;border-radius:11px;font-weight:700;font-size:13px;border:1px solid transparent;cursor:pointer}
+    .btn.primary{background:var(--brand);color:#fff;box-shadow:0 10px 24px rgba(29,95,119,.22)}
+    .btn.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
+    .panel{background:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.92);
+      border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+    .panel.soft{background:rgba(255,255,255,.64);box-shadow:none}
+    .eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:11px;color:var(--brand);font-weight:800}
+    .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #c6dce3;background:#eef6f8;
+      color:var(--brand2);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:650}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+    .stat{background:#fff;border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+    .stat b{display:block;font-size:24px;letter-spacing:-.02em;color:var(--brand2)}
+    .stat span{color:var(--muted);font-size:11px}
+    .list{display:grid;gap:10px}
+    .row{display:flex;gap:14px;justify-content:space-between;align-items:center;
+      padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:#fff}
+    .row .main{min-width:0}
+    .row b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row small{color:var(--muted);font-size:11px}
+    .tag{display:inline-block;border-radius:999px;padding:3px 8px;font-size:10px;font-weight:700;
+      background:#edf2f4;color:#47625d;white-space:nowrap}
+    .tag.ok{background:#e4f4eb;color:#1f7a52}.tag.wait{background:#fff1da;color:#8a5b18}
+    .tag.danger{background:#fbe8e8;color:#a33d3d}
+    .ok{color:var(--ok)}.bad{color:var(--danger)}
+    table{width:100%;border-collapse:collapse;font-size:12px}
+    th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    th{color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.04em}
+    .mono{font-family:"Cascadia Code",Consolas,monospace;font-size:11px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .section{margin:26px 0 10px;display:flex;justify-content:space-between;align-items:end;gap:12px}
+    .section h3{margin:0;font-size:18px}
+    .section p{margin:0;color:var(--muted);font-size:12px}
+    .note{border-left:3px solid var(--accent);background:#fff9ef;padding:12px 14px;border-radius:0 11px 11px 0;
+      color:#73531f;font-size:12px}
+    .empty{color:var(--muted);padding:26px;text-align:center;border:1px dashed var(--line);border-radius:13px}
+    .tools{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+    .tool{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff}
+    .tool b{font-size:12px;display:block;color:var(--brand2)}
+    .tool p{margin:4px 0 0;font-size:11px;color:var(--muted)}
+    .field{display:grid;gap:5px;margin-bottom:12px}
+    .field label{font-size:11px;color:var(--muted);font-weight:700}
+    input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+      font:inherit;font-size:13px;background:#fff;color:var(--ink)}
+    textarea{min-height:120px;resize:vertical}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .footer{margin-top:38px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);
+      font-size:11px;display:flex;justify-content:space-between;gap:12px}
+    .kpi{display:flex;gap:8px;flex-wrap:wrap}
+    .kpi span{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 9px;font-size:10px;color:var(--muted)}
+    .bar{height:7px;background:#e5edf0;border-radius:999px;overflow:hidden}
+    .bar > i{display:block;height:100%;background:linear-gradient(90deg,#1d5f77,#67b0c2)}
+    .quote{font-size:13px;color:var(--muted);border-left:2px solid var(--brand);padding-left:12px}
+    .big{font-size:31px;font-weight:800;letter-spacing:-.03em;color:var(--brand2)}
+    .flow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:12px}
+    .flow b{color:var(--brand2)}
+    .platform{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fff}
+    .platform .dot{width:9px;height:9px;border-radius:50%;background:var(--brand)}
+    @media (max-width:900px){
+      .wrap{padding:15px 15px 32px}.hero{grid-template-columns:1fr !important}.grid2,.grid3,.tools{grid-template-columns:1fr}
+      .stats{grid-template-columns:1fr 1fr}.hero h2{font-size:27px !important}header.top{align-items:flex-start;flex-direction:column}
+      nav{width:100%} .row{align-items:flex-start;flex-direction:column}.footer{flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark">EXP</span>
+      <span><h1>报销核验台</h1><p>程序核金额 · 只读取证 · 24 项门禁</p></span>
+    </a>
+    <nav>
+      <a href="/" class="{{ 'active' if page|default('') == 'home' else '' }}">首页</a>
+      <a href="/workbench" class="{{ 'active' if page|default('') == 'workbench' else '' }}">工作台</a>
+      <a href="/reports/page" class="{{ 'active' if page|default('') == 'reports' else '' }}">审核台账</a>
+      <a href="/intake/page" class="{{ 'active' if page|default('') == 'intake' else '' }}">录入</a>
+      <a href="/agent/page" class="{{ 'active' if page|default('') == 'agent' else '' }}">Agent</a>
+      <a href="/settings/page" class="{{ 'active' if page|default('') == 'settings' else '' }}">设置</a>
+      <a href="/about" class="{{ 'active' if page|default('') == 'about' else '' }}">边界</a>
+    </nav>
+  </header>
+  {% block content %}{% endblock %}
+  <div class="footer">
+    <span>阶段 C · Agent 工具链 · v{{ version|default('0.3.0') }}</span>
+    <span>程序核发票、金额、时限与预算；逐单归因与补件说明来自运行时模型。</span>
+  </div>
+</div>
+</body>
+</html>
+
+

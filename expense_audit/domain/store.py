@@ -1,4 +1,5 @@
 """SQLite persistence for expense audit records."""
+
 from __future__ import annotations
 
 import json
@@ -29,6 +30,9 @@ CREATE TABLE IF NOT EXISTS expense_audits (
     package TEXT NOT NULL,
     proof TEXT NOT NULL,
     edits TEXT NOT NULL,
+    agent_plan TEXT NOT NULL DEFAULT '[]',
+    plan_sha256 TEXT NOT NULL DEFAULT '',
+    final_sha256 TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS expense_audit_history (
@@ -51,6 +55,16 @@ def _connect() -> sqlite3.Connection:
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     connection.executescript(SCHEMA)
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(expense_audits)")
+    }
+    for name, ddl in (
+        ("agent_plan", "TEXT NOT NULL DEFAULT '[]'"),
+        ("plan_sha256", "TEXT NOT NULL DEFAULT ''"),
+        ("final_sha256", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if name not in columns:
+            connection.execute(f"ALTER TABLE expense_audits ADD COLUMN {name} {ddl}")
     return connection
 
 
@@ -65,12 +79,16 @@ def save(record: dict[str, Any], action: str) -> None:
             INSERT INTO expense_audits (
                 report_id, case_id, title, input_sha256, version, status, receipt_count,
                 needs_info_count, blocked_count, gap_total, gates_passed, gates_total,
-                payload, facts, gates, report, package, proof, edits, updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                payload, facts, gates, report, package, proof, edits, agent_plan,
+                plan_sha256, final_sha256, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(report_id) DO UPDATE SET
-                status=excluded.status, gates_passed=excluded.gates_passed,
-                gates_total=excluded.gates_total, report=excluded.report,
-                package=excluded.package, proof=excluded.proof, edits=excluded.edits,
+                version=excluded.version, status=excluded.status,
+                gates_passed=excluded.gates_passed, gates_total=excluded.gates_total,
+                payload=excluded.payload, facts=excluded.facts, gates=excluded.gates,
+                report=excluded.report, package=excluded.package, proof=excluded.proof,
+                edits=excluded.edits, agent_plan=excluded.agent_plan,
+                plan_sha256=excluded.plan_sha256, final_sha256=excluded.final_sha256,
                 updated_at=excluded.updated_at
             """,
             (
@@ -93,6 +111,9 @@ def save(record: dict[str, Any], action: str) -> None:
                 record["package"],
                 record["proof"],
                 json.dumps(record.get("edits", {}), ensure_ascii=False),
+                json.dumps(record.get("agent_plan", []), ensure_ascii=False),
+                record.get("plan_sha256", ""),
+                record.get("final_sha256", ""),
                 record["updated_at"],
             ),
         )
@@ -125,6 +146,9 @@ def _row_to_record(row: sqlite3.Row) -> dict[str, Any]:
         "package": row["package"],
         "proof": row["proof"],
         "edits": json.loads(row["edits"]),
+        "agent_plan": json.loads(row["agent_plan"] or "[]"),
+        "plan_sha256": row["plan_sha256"] or "",
+        "final_sha256": row["final_sha256"] or "",
         "updated_at": row["updated_at"],
     }
 
@@ -169,3 +193,38 @@ def counts() -> dict[str, int]:
         "confirmed": row["confirmed"] or 0,
         "gates_passed": row["gate_passed"] or 0,
     }
+
+
+def agent_stats() -> dict[str, int]:
+    with _connect() as connection:
+        runs = connection.execute(
+            "SELECT COUNT(*) AS n FROM expense_audit_history WHERE action = 'agent_run'"
+        ).fetchone()["n"]
+        confirmed = connection.execute(
+            "SELECT COUNT(*) AS n FROM expense_audit_history WHERE action = 'agent_confirm'"
+        ).fetchone()["n"]
+        tool_calls = 0
+        for row in connection.execute(
+            "SELECT agent_plan FROM expense_audits WHERE agent_plan <> '[]'"
+        ).fetchall():
+            try:
+                tool_calls += sum(
+                    1 for item in json.loads(row["agent_plan"]) if item.get("action") == "tool"
+                )
+            except (json.JSONDecodeError, TypeError):
+                continue
+    return {
+        "agent_runs": int(runs or 0),
+        "agent_confirmed": int(confirmed or 0),
+        "tool_calls": tool_calls,
+    }
+
+
+def log(limit: int = 20) -> list[dict[str, Any]]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT report_id, action, created_at FROM expense_audit_history "
+            "ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]

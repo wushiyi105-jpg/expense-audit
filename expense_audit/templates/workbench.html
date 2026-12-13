@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}工作台{% endblock %}
+{% block content %}
+<section class="section" style="margin-top:22px">
+  <div>
+    <div class="eyebrow">Workbench</div>
+    <h3 style="font-size:26px;margin:6px 0 4px">六张单据，先把金额与时限排开</h3>
+    <p>{{ facts.title }} · 基准日 {{ facts.as_of }} · 规则 {{ facts.rule_version }}</p>
+  </div>
+  <div class="kpi">
+    <span>员工 {{ facts.employee.name }}</span>
+    <span>部门 {{ facts.employee.department }}</span>
+    <span>公司 {{ facts.company.name }}</span>
+  </div>
+</section>
+
+<section class="grid3">
+  <div class="panel"><div class="eyebrow">申报金额</div><div class="big">{{ facts.totals.claim }}</div><p>六张单据合计，含不可报与待补件。</p></div>
+  <div class="panel"><div class="eyebrow">可报金额</div><div class="big ok">{{ facts.totals.eligible }}</div><p>仅程序判定可报的部分。</p></div>
+  <div class="panel"><div class="eyebrow">待补件金额</div><div class="big" style="color:#8a5b18">{{ facts.totals.pending }}</div><p>补齐材料后可复核。</p></div>
+</section>
+
+<section class="grid2" style="margin-top:18px">
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>预算</h3><span class="tag {{ 'danger' if facts.budget.short else 'ok' }}">{{ '不足' if facts.budget.short else '充足' }}</span></div>
+    <table>
+      <tbody>
+        <tr><th>科目</th><td>{{ facts.budget.subject }}</td></tr>
+        <tr><th>额度</th><td class="mono">{{ facts.budget.limit }}</td></tr>
+        <tr><th>已用</th><td class="mono">{{ facts.budget.used }}</td></tr>
+        <tr><th>余额</th><td class="mono">{{ facts.budget.remaining }}</td></tr>
+        <tr><th>补件截止</th><td class="mono">{{ facts.resubmit_deadline }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="section" style="margin-top:0"><h3>五项锚点</h3><span class="tag">程序事实</span></div>
+    <div class="list">
+      {% for anchor in facts.anchors %}<div class="row"><div class="main"><b>{{ anchor }}</b></div></div>{% endfor %}
+    </div>
+    <div class="note" style="margin-top:12px">这五个数字是报告门禁的硬约束，模型输出必须逐项一致。</div>
+  </div>
+</div>
+
+<section class="section"><h3>逐单结论</h3><p>发票抬头、明细、重复号、标准与时限逐项核</p></section>
+<section class="panel soft">
+  <table>
+    <thead><tr><th>#</th><th>单据</th><th>类型</th><th>日期</th><th>金额</th><th>结论</th><th>异常</th><th>需补</th></tr></thead>
+    <tbody>
+      {% for item in facts['items'] %}
+      <tr>
+        <td>{{ item.seq }}</td>
+        <td class="mono">{{ item.receipt_id }}</td>
+        <td>{{ item.type_label }} / {{ item.category_label }}</td>
+        <td class="mono">{{ item.date }}</td>
+        <td class="mono">{{ item.amount_text }}</td>
+        <td><span class="tag {{ 'ok' if item.verdict == 'pass' else ('danger' if item.verdict == 'blocked' else 'wait') }}">{{ item.verdict_label }}</span></td>
+        <td>{{ item.labels|join('、') if item.labels else '—' }}</td>
+        <td>{{ item.required_docs|length }} 项</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="section"><h3>补件缺口</h3><p>共 {{ facts.counts.gap_total }} 项，按单据归集</p></section>
+<section class="panel soft">
+  {% if facts['gaps'] %}
+  <table>
+    <thead><tr><th>缺口</th><th>单据</th><th>需补材料</th></tr></thead>
+    <tbody>{% for gap in facts['gaps'] %}<tr><td class="mono">{{ gap.gap_id }}</td><td class="mono">{{ gap.receipt_id }}</td><td>{{ gap.doc }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">没有补件缺口。</div>{% endif %}
+</section>
+{% endblock %}
+
